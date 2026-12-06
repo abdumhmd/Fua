@@ -13,6 +13,8 @@ settings:
     DEVELOPMENT_TEAM: 4WWBUTAADR
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "1.0.0"   # the release version; scripts/release.sh tags v<this>
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   PhotosOrganizer:
     type: application
@@ -25,11 +27,16 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.fuafesh.PhotosOrganizer
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
+      configs:
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO   # no get-task-allow: debuggers cannot attach to a release
     info:
       path: PhotosOrganizer/App/Info.plist
       properties:
         CFBundleDisplayName: Fua
         CFBundleName: Fua
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.photography
         NSPhotoLibraryUsageDescription: Fua looks for screenshots, duplicates and similar shots in your library. It changes nothing until you approve a batch, and nothing leaves this Mac.
         ATSApplicationFontsPath: "."
