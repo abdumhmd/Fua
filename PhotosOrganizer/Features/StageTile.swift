@@ -1,0 +1,52 @@
+import SwiftUI
+
+/// A photo that stages or unstages itself when clicked. Staged: an ink border and a check.
+struct StageTile: View {
+    let id: String
+    let label: String
+    let detail: String
+    var help = ""
+    /// A word over the corner of the photo, such as "Best".
+    var badge: String?
+    let staged: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            VStack(alignment: .leading, spacing: DS.Space.xs) {
+                AssetThumbnail(id: id)
+                    .clipShape(.rect(cornerRadius: DS.Radius.m))
+                    .overlay(RoundedRectangle(cornerRadius: DS.Radius.m)
+                        .strokeBorder(staged ? .ink : .hairline, lineWidth: staged ? 2 : DS.Stroke.hairline))
+                    .overlay(alignment: .topLeading) {
+                        if let badge {
+                            Text(badge.uppercased())
+                                .font(DS.Typeface.eyebrow).tracking(1.2).foregroundStyle(.ink)
+                                .padding(.horizontal, DS.Space.s).padding(.vertical, DS.Space.xs)
+                                .background(.paper, in: .rect(cornerRadius: DS.Radius.s))
+                                .padding(DS.Space.s)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if staged {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.paper)
+                                .frame(width: 20, height: 20)
+                                .background(.ink, in: .circle)
+                                .padding(DS.Space.s)
+                        }
+                    }
+                Text(label.uppercased())
+                    .font(DS.Typeface.eyebrow).tracking(1.2).foregroundStyle(.muted).lineLimit(1)
+                Text(detail).font(DS.Typeface.technical).foregroundStyle(.muted).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel([badge, label, detail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityHint(staged ? "Staged. Activate to unstage." : "Activate to stage for removal.")
+        .accessibilityAddTraits(staged ? .isSelected : [])
+    }
+}

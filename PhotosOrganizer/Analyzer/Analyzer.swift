@@ -7,7 +7,17 @@ import Vision
 @ModelActor
 actor Analyzer {
     /// Bump to measure every image again (say, when Vision changes or a feature is added).
-    nonisolated static let version = 1
+    nonisolated static let version = 2  // 2: dHash, feature print, face quality
+
+    /// Built by `suggestions`, so moving the similarity threshold regroups without reading the store.
+    private var photos: [Grouper.Photo] = []
+    private var duplicates: [Grouper.Cluster] = []
+
+    struct Suggestions: Sendable {
+        var junk: [JunkItem]
+        var duplicates: [Grouper.Cluster]
+        var similar: [Grouper.Cluster]
+    }
 
     /// Analyzes every image whose features are missing or from an older version.
     /// Saves after every batch of 200, so a quit loses at most one batch.
@@ -30,7 +40,8 @@ actor Analyzer {
             for result in await Self.measure(batch) {
                 modelContext.insert(AssetFeatures(localIdentifier: result.id, analyzerVersion: version,
                                                   aestheticsScore: result.aesthetics, isUtility: result.isUtility,
-                                                  sharpness: result.sharpness))
+                                                  sharpness: result.sharpness, dHash: result.dHash.map { Int64(bitPattern: $0) },
+                                                  featurePrint: result.featurePrint, faceQuality: result.faceQuality))
             }
             try modelContext.save()
             count += batch.count
@@ -38,17 +49,20 @@ actor Analyzer {
         }
     }
 
-    /// Junk suggestions from the cache. Favorites, hidden photos and photos in a user album never appear.
-    func junk() throws -> [JunkItem] {
+    /// Junk, duplicates and similar shots from the cache.
+    /// Favorites, hidden photos and photos in a user album are never suggested.
+    func suggestions(threshold: Double) throws -> Suggestions {
         let imageType = PHAssetMediaType.image.rawValue
         let records = try modelContext.fetch(FetchDescriptor<AssetRecord>(predicate: #Predicate { $0.mediaType == imageType }))
         let features = Dictionary(try modelContext.fetch(FetchDescriptor<AssetFeatures>()).map { ($0.localIdentifier, $0) },
                                   uniquingKeysWith: { a, _ in a })
         let inAlbums = Self.assetsInUserAlbums()
 
-        return JunkRules.find(records.map { r in
+        var candidates: [JunkRules.Candidate] = []
+        var photos: [Grouper.Photo] = []
+        for r in records {
             let f = features[r.localIdentifier]
-            return JunkRules.Candidate(
+            let candidate = JunkRules.Candidate(
                 id: r.localIdentifier,
                 isScreenshot: PHAssetMediaSubtype(rawValue: r.mediaSubtypes).contains(.photoScreenshot),
                 isFavorite: r.isFavorite,
@@ -59,8 +73,26 @@ actor Analyzer {
                 sharpness: f?.sharpness,
                 bytes: r.fileSizeBytes,
                 creationDate: r.creationDate)
-        })
+            candidates.append(candidate)
+            photos.append(Grouper.Photo(
+                id: r.localIdentifier, date: r.creationDate, burstID: r.burstIdentifier,
+                dHash: f?.dHash.map { UInt64(bitPattern: $0) },
+                print: f?.featurePrint.map { $0.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) } },
+                width: r.pixelWidth, height: r.pixelHeight, bytes: r.fileSizeBytes,
+                isFavorite: r.isFavorite, isProtected: candidate.isProtected,
+                aesthetics: f?.aestheticsScore, sharpness: f?.sharpness, faceQuality: f?.faceQuality))
+        }
+        self.photos = photos
+        duplicates = Grouper.duplicates(photos)
+        return Suggestions(junk: JunkRules.find(candidates), duplicates: duplicates, similar: similar(threshold: threshold))
     }
+
+    /// Regroups the photos read by the last `suggestions`.
+    func similar(threshold: Double) -> [Grouper.Cluster] {
+        Grouper.similar(photos, threshold: threshold, excluding: duplicates)
+    }
+
+    func runs() -> [Grouper.Run] { Grouper.runs(photos) }
 
     // MARK: Measuring
 
@@ -69,6 +101,9 @@ actor Analyzer {
         var aesthetics: Float?
         var isUtility = false
         var sharpness: Double?
+        var dHash: UInt64?
+        var featurePrint: Data?
+        var faceQuality: Float?
     }
 
     /// PHAsset is immutable and safe to read from any thread, but not marked Sendable.
@@ -114,6 +149,14 @@ actor Analyzer {
             m.isUtility = scores.isUtility
         }
         m.sharpness = Sharpness.of(image)
+        m.dHash = ImageHash.dHash(image)
+        if let print = try? await GenerateImageFeaturePrintRequest().perform(on: image, orientation: nil),
+           print.elementType == .float {
+            m.featurePrint = print.data
+        }
+        if let faces = try? await DetectFaceCaptureQualityRequest().perform(on: image, orientation: nil) {
+            m.faceQuality = faces.compactMap(\.captureQuality?.score).max()
+        }
         return m
     }
 

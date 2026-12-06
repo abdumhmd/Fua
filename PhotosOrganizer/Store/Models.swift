@@ -58,14 +58,24 @@ nonisolated struct AssetSnapshot: Sendable, Equatable {
     var isUtility: Bool
     /// Variance of the Laplacian on the 256px grey thumbnail; low means blurry.
     var sharpness: Double?
+    /// 64-bit difference hash of the thumbnail, as a bit pattern. Equal hashes: the same picture.
+    var dHash: Int64?
+    /// Vision's revision-2 feature print: raw Float32 values. Close prints: a similar picture.
+    var featurePrint: Data?
+    /// Capture quality of the best face, 0…1. Nil when Vision found no face.
+    var faceQuality: Float?
     var analyzedAt: Date
 
-    init(localIdentifier: String, analyzerVersion: Int, aestheticsScore: Float?, isUtility: Bool, sharpness: Double?) {
+    init(localIdentifier: String, analyzerVersion: Int, aestheticsScore: Float?, isUtility: Bool, sharpness: Double?,
+         dHash: Int64? = nil, featurePrint: Data? = nil, faceQuality: Float? = nil) {
         self.localIdentifier = localIdentifier
         self.analyzerVersion = analyzerVersion
         self.aestheticsScore = aestheticsScore
         self.isUtility = isUtility
         self.sharpness = sharpness
+        self.dHash = dHash
+        self.featurePrint = featurePrint
+        self.faceQuality = faceQuality
         analyzedAt = .now
     }
 }

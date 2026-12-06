@@ -45,7 +45,7 @@ struct JunkContent: View {
                 Spacer(minLength: 0)
                 if !items.isEmpty {
                     Button(allStaged ? "Unstage all \(items.count.formatted())" : "Stage all \(items.count.formatted())") {
-                        allStaged ? cleanup.unstage(items.map(\.id)) : cleanup.stage(items)
+                        allStaged ? cleanup.unstage(items.map(\.id)) : cleanup.stage(items.map(\.entry))
                     }
                     .buttonStyle(.quiet)
                 }
@@ -61,7 +61,7 @@ struct JunkContent: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: DS.Space.m)],
                           alignment: .leading, spacing: DS.Space.l) {
                     ForEach(items) { item in
-                        JunkTile(item: item, staged: cleanup.isStaged(item.id)) { cleanup.toggle(item) }
+                        JunkTile(item: item, staged: cleanup.isStaged(item.id)) { cleanup.toggle(item.entry) }
                     }
                 }
             }
@@ -90,33 +90,7 @@ private struct JunkTile: View {
     let toggle: () -> Void
 
     var body: some View {
-        Button(action: toggle) {
-            VStack(alignment: .leading, spacing: DS.Space.xs) {
-                AssetThumbnail(id: item.id)
-                    .clipShape(.rect(cornerRadius: DS.Radius.m))
-                    .overlay(RoundedRectangle(cornerRadius: DS.Radius.m)
-                        .strokeBorder(staged ? .ink : .hairline, lineWidth: staged ? 2 : DS.Stroke.hairline))
-                    .overlay(alignment: .topTrailing) {
-                        if staged {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.paper)
-                                .frame(width: 20, height: 20)
-                                .background(.ink, in: .circle)
-                                .padding(DS.Space.s)
-                        }
-                    }
-                Text(item.reasonText.uppercased())
-                    .font(DS.Typeface.eyebrow).tracking(1.2).foregroundStyle(.muted).lineLimit(1)
-                Text(detail).font(DS.Typeface.technical).foregroundStyle(.muted).lineLimit(1)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel("\(item.reasonText), \(detail)")
-        .accessibilityHint(staged ? "Staged. Activate to unstage." : "Activate to stage for removal.")
-        .accessibilityAddTraits(staged ? .isSelected : [])
+        StageTile(id: item.id, label: item.reasonText, detail: detail, help: help, staged: staged, toggle: toggle)
     }
 
     private var detail: String {

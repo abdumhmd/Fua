@@ -32,6 +32,8 @@ nonisolated struct JunkItem: Sendable, Identifiable, Equatable {
     let sharpness: Double?
 
     var reasonText: String { reasons.map(\.title).joined(separator: " · ") }
+    /// What the tray stores for it.
+    var entry: (id: String, reason: String, bytes: Int64) { (id, reasonText, bytes) }
 }
 
 nonisolated enum JunkRules {

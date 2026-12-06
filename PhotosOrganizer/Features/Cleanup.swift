@@ -6,6 +6,16 @@ import SwiftData
 @Observable
 final class Cleanup {
     private(set) var junk: [JunkItem] = []
+    private(set) var duplicates: [Grouper.Cluster] = []
+    private(set) var similar: [Grouper.Cluster] = []
+    /// How close two feature prints must be to count as the same moment. Kept across launches.
+    var threshold = UserDefaults.standard.object(forKey: Grouper.thresholdKey) as? Double ?? Grouper.defaultThreshold {
+        didSet {
+            UserDefaults.standard.set(threshold, forKey: Grouper.thresholdKey)
+            regroup()
+        }
+    }
+    private var regrouping: Task<Void, Never>?
     private(set) var staged: [StagedAction] = []
     private(set) var stagedIDs = Set<String>()
     private(set) var analysis: WorkProgress?
@@ -26,11 +36,11 @@ final class Cleanup {
     func refresh() async {
         loadStaged()
         do {
-            junk = try await analyzer.junk()
+            show(try await analyzer.suggestions(threshold: threshold))
             try await analyzer.analyze { progress in
                 Task { @MainActor in self.analysis = progress }
             }
-            junk = try await analyzer.junk()
+            show(try await analyzer.suggestions(threshold: threshold))
             error = nil
         } catch is CancellationError {
         } catch {
@@ -38,17 +48,37 @@ final class Cleanup {
         }
     }
 
+    private func show(_ suggestions: Analyzer.Suggestions) {
+        junk = suggestions.junk
+        duplicates = suggestions.duplicates
+        similar = suggestions.similar
+    }
+
+    /// The latest move of the slider wins; earlier regroups are dropped.
+    private func regroup() {
+        regrouping?.cancel()
+        let threshold = threshold
+        regrouping = Task {
+            let groups = await analyzer.similar(threshold: threshold)
+            if !Task.isCancelled { similar = groups }
+        }
+    }
+
+    func runs() async -> [Grouper.Run] { await analyzer.runs() }
+
     var stagedBytes: Int64 { staged.reduce(0) { $0 + $1.bytes } }
 
     func isStaged(_ id: String) -> Bool { stagedIDs.contains(id) }
 
-    func toggle(_ item: JunkItem) {
-        isStaged(item.id) ? unstage([item.id]) : stage([item])
+    typealias Entry = (id: String, reason: String, bytes: Int64)
+
+    func toggle(_ entry: Entry) {
+        isStaged(entry.id) ? unstage([entry.id]) : stage([entry])
     }
 
-    func stage(_ items: [JunkItem]) {
-        for item in items where !isStaged(item.id) {
-            context.insert(StagedAction(assetID: item.id, reason: item.reasonText, bytes: item.bytes))
+    func stage(_ entries: [Entry]) {
+        for entry in entries where !isStaged(entry.id) {
+            context.insert(StagedAction(assetID: entry.id, reason: entry.reason, bytes: entry.bytes))
         }
         save()
     }
