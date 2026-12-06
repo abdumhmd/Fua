@@ -32,6 +32,7 @@ struct PhotosOrganizerApp: App {
 
 private struct AppCommands: Commands {
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.light
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
@@ -40,11 +41,18 @@ private struct AppCommands: Commands {
             Button("Style Guide") { openWindow(id: "style-guide") }
             #endif
         }
+        CommandGroup(before: .toolbar) {
+            Picker("Appearance", selection: $appearance) {
+                ForEach(Appearance.allCases) { Text($0.title).tag($0) }
+            }
+            Divider()
+        }
     }
 }
 
 struct RootView: View {
     @Environment(LibraryService.self) private var library
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.light
 
     var body: some View {
         Group {
@@ -56,6 +64,7 @@ struct RootView: View {
         }
         .frame(minWidth: 720, minHeight: 480)
         .background(.paper)
+        .onChange(of: appearance, initial: true) { appearance.apply() }
         // Access can change in System Settings while the app is in the background.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             library.refresh()
