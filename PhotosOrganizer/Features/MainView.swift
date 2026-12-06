@@ -4,7 +4,7 @@ import SwiftUI
 /// Plain SwiftUI columns on purpose: NavigationSplitView with an inspector fell into an AppKit
 /// constraint loop at some window widths and crashed ("more Update Constraints passes than views").
 struct MainView: View {
-    enum Section: Hashable { case dashboard, junk }
+    enum Section: Hashable { case dashboard, junk, duplicates, similar, tuning }
 
     @Environment(Cleanup.self) private var cleanup
     @State private var section = Section.dashboard
@@ -21,6 +21,14 @@ struct MainView: View {
                 switch section {
                 case .dashboard: DashboardView()
                 case .junk: JunkView()
+                case .duplicates: ClustersView(kind: .duplicate)
+                case .similar: ClustersView(kind: .similar)
+                case .tuning:
+                    #if DEBUG
+                    SimilarityDebugView()
+                    #else
+                    DashboardView()
+                    #endif
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -41,6 +49,11 @@ struct MainView: View {
         VStack(alignment: .leading, spacing: DS.Space.xs) {
             item("Dashboard", .dashboard)
             item("Junk", .junk, count: cleanup.junk.count)
+            item("Duplicates", .duplicates, count: cleanup.duplicates.count)
+            item("Similar shots", .similar, count: cleanup.similar.count)
+            #if DEBUG
+            item("Similarity debug", .tuning)
+            #endif
             Spacer()
             Button(showTray ? "Hide tray" : "Show tray · \(cleanup.staged.count.formatted())") {
                 showTray.toggle()
