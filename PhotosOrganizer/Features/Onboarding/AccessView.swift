@@ -48,9 +48,9 @@ struct AccessView: View {
 
     private var message: String {
         switch library.access {
-        case .denied: "Turn on Photos Organizer in System Settings › Privacy & Security › Photos, then come back here."
+        case .denied: "Turn on Fua in System Settings › Privacy & Security › Photos, then come back here."
         case .restricted: "A device management profile or Screen Time setting blocks access to Photos on this Mac."
-        default: "Photos Organizer finds screenshots, duplicates and similar shots. Nothing in your library changes until you approve a batch."
+        default: "Fua finds screenshots, duplicates and similar shots. Nothing in your library changes until you approve a batch."
         }
     }
 }

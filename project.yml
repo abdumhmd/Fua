@@ -20,17 +20,18 @@ targets:
     sources: [PhotosOrganizer]
     settings:
       base:
-        PRODUCT_NAME: PhotosOrganizer
+        PRODUCT_NAME: Fua   # the .app's file name
+        PRODUCT_MODULE_NAME: PhotosOrganizer   # unchanged, so code and tests keep their imports
         PRODUCT_BUNDLE_IDENTIFIER: com.fuafesh.PhotosOrganizer
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
     info:
       path: PhotosOrganizer/App/Info.plist
       properties:
-        CFBundleDisplayName: Photos Organizer
-        CFBundleName: Photos Organizer
+        CFBundleDisplayName: Fua
+        CFBundleName: Fua
         LSApplicationCategoryType: public.app-category.photography
-        NSPhotoLibraryUsageDescription: Photos Organizer looks for screenshots, duplicates and similar shots in your library. It changes nothing until you approve a batch, and nothing leaves this Mac.
+        NSPhotoLibraryUsageDescription: Fua looks for screenshots, duplicates and similar shots in your library. It changes nothing until you approve a batch, and nothing leaves this Mac.
         ATSApplicationFontsPath: "."
     entitlements:
       path: PhotosOrganizer/App/PhotosOrganizer.entitlements
@@ -46,5 +47,6 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Fua.app/Contents/MacOS/Fua   # the app's product name differs from its target name
     dependencies:
       - target: PhotosOrganizer

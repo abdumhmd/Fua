@@ -22,7 +22,7 @@ struct PhotosOrganizerApp: App {
     private static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     var body: some Scene {
-        WindowGroup("Photos Organizer") {
+        WindowGroup("Fua") {
             if !Self.isTesting {
                 RootView().environment(library).environment(index).environment(cleanup).environment(pipeline)
             }

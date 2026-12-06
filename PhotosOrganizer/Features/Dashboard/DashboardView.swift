@@ -133,7 +133,7 @@ struct DashboardContent: View {
 
     private var limitedNote: some View {
         HStack(spacing: DS.Space.l) {
-            Text("Photos Organizer sees only part of your library. Allow full access to find everything.")
+            Text("Fua sees only part of your library. Allow full access to find everything.")
                 .font(DS.Typeface.body).foregroundStyle(.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Open Privacy Settings") { openURL(.photosPrivacySettings) }.buttonStyle(.quiet)

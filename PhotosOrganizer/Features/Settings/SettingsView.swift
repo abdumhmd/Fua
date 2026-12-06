@@ -38,7 +38,7 @@ struct SettingsView: View {
             }
 
             section("Cache") {
-                Text("What Photos Organizer knows about your library: sizes, dates and analysis. Your photos and the staging tray are not touched.")
+                Text("What Fua knows about your library: sizes, dates and analysis. Your photos and the staging tray are not touched.")
                     .font(DS.Typeface.body).foregroundStyle(.muted).fixedSize(horizontal: false, vertical: true)
                 Button(pipeline.isRebuilding ? "Rebuilding…" : "Rebuild Cache…") { confirmRebuild = true }
                     .buttonStyle(.quiet)

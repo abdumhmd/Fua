@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Photos Organizer</string>
+	<string>Fua</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Photos Organizer</string>
+	<string>Fua</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,6 +25,6 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.photography</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photos Organizer looks for screenshots, duplicates and similar shots in your library. It changes nothing until you approve a batch, and nothing leaves this Mac.</string>
+	<string>Fua looks for screenshots, duplicates and similar shots in your library. It changes nothing until you approve a batch, and nothing leaves this Mac.</string>
 </dict>
 </plist>
