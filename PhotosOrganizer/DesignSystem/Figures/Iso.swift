@@ -13,21 +13,47 @@ enum Iso {
         var dy = 0.0    // slide along y
         var z = 0.0     // height above the ground plane
 
-        func path(_ local: [CGPoint], dz: Double = 0, closed: Bool = true) -> Path {
+        func points(_ local: [CGPoint], dz: Double = 0) -> [CGPoint] {
             let a = angle * .pi / 180
-            let points = local.map { p in
+            return local.map { p in
                 project(p.x * cos(a) - p.y * sin(a) + dx, p.x * sin(a) + p.y * cos(a) + dy, z + dz)
             }
-            var path = Path()
-            path.addLines(points)
-            if closed { path.closeSubpath() }
-            return path
+        }
+
+        func path(_ local: [CGPoint], dz: Double = 0, closed: Bool = true) -> Path {
+            Iso.path(points(local, dz: dz), closed: closed)
         }
     }
 
     static func project(_ x: Double, _ y: Double, _ z: Double) -> CGPoint {
         let k = cos(Double.pi / 4) * scale
         return CGPoint(x: center.x + (x - y) * k, y: center.y + (x + y) * k * 0.5 - z * scale)
+    }
+
+    static func path(_ points: [CGPoint], closed: Bool = true) -> Path {
+        var path = Path()
+        path.addLines(points)
+        if closed { path.closeSubpath() }
+        return path
+    }
+
+    /// Convex hull (monotone chain): the silhouette of a solid is the hull of its top and base rings.
+    static func hull(_ points: [CGPoint]) -> [CGPoint] {
+        let sorted = points.sorted { ($0.x, $0.y) < ($1.x, $1.y) }
+        guard sorted.count > 2 else { return sorted }
+        func cross(_ o: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
+            (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+        }
+        var lower: [CGPoint] = [], upper: [CGPoint] = []
+        for p in sorted {
+            while lower.count >= 2 && cross(lower[lower.count - 2], lower[lower.count - 1], p) <= 0 { lower.removeLast() }
+            lower.append(p)
+        }
+        for p in sorted.reversed() {
+            while upper.count >= 2 && cross(upper[upper.count - 2], upper[upper.count - 1], p) <= 0 { upper.removeLast() }
+            upper.append(p)
+        }
+        return Array(lower.dropLast() + upper.dropLast())
     }
 
     /// A rounded rectangle centred on the origin, four steps per corner.
