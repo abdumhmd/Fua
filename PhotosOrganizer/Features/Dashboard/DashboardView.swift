@@ -93,7 +93,9 @@ struct DashboardContent: View {
             }
             .hairlineCard()
 
-            HStack(alignment: .top, spacing: DS.Space.l) {
+            // Wraps instead of demanding width, so the tiles fit beside the tray in a narrow window.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: DS.Space.l, alignment: .top)],
+                      alignment: .leading, spacing: DS.Space.l) {
                 ForEach(present.filter { $0.id != lead.id }) { bucket in
                     VStack(alignment: .leading, spacing: DS.Space.xs) {
                         KindFigure(kind: AssetKind(rawValue: bucket.id)!).frame(maxWidth: 160)

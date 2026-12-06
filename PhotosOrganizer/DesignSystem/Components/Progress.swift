@@ -1,18 +1,17 @@
 import SwiftUI
 
 /// A hairline track with a muted fill.
+/// The fill is a scale, not a measured width: a GeometryReader here fed a layout loop in the split view.
 struct Bar: View {
     let fraction: Double
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Rectangle().fill(.hairline)
-                Rectangle().fill(.muted).frame(width: proxy.size.width * min(max(fraction, 0), 1))
+        Rectangle().fill(.hairline)
+            .overlay {
+                Rectangle().fill(.muted).scaleEffect(x: min(max(fraction, 0), 1), anchor: .leading)
             }
-        }
-        .frame(height: DS.Space.xs)
-        .frame(minWidth: 120)
+            .frame(minWidth: DS.Space.xxxl)
+            .frame(height: DS.Space.xs)
     }
 }
 

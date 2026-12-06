@@ -32,16 +32,11 @@ struct JunkContent: View {
                 }
             }
 
-            Picker("Show", selection: $filter) {
-                Text("All · \(cleanup.junk.count.formatted())").tag(JunkReason?.none)
-                ForEach(JunkReason.allCases) { reason in
-                    Text("\(reason.title) · \(cleanup.junk.count { $0.reasons.contains(reason) }.formatted())")
-                        .tag(Optional(reason))
-                }
+            // Segmented when it fits, a menu when the window is narrow.
+            ViewThatFits(in: .horizontal) {
+                filterPicker.pickerStyle(.segmented).fixedSize()
+                filterPicker.pickerStyle(.menu).fixedSize()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
 
             HStack(alignment: .firstTextBaseline, spacing: DS.Space.l) {
                 Text(filter?.explanation ?? "Click a photo to stage it. Favorites, hidden photos and photos in your albums are never suggested.")
@@ -73,6 +68,17 @@ struct JunkContent: View {
         }
         .padding(DS.Space.xxxl)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var filterPicker: some View {
+        Picker("Show", selection: $filter) {
+            Text("All · \(cleanup.junk.count.formatted())").tag(JunkReason?.none)
+            ForEach(JunkReason.allCases) { reason in
+                Text("\(reason.title) · \(cleanup.junk.count { $0.reasons.contains(reason) }.formatted())")
+                    .tag(Optional(reason))
+            }
+        }
+        .labelsHidden()
     }
 
     private func count(_ n: Int) -> String { n == 1 ? "1 item" : "\(n.formatted()) items" }
