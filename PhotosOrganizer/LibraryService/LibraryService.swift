@@ -23,7 +23,8 @@ enum LibraryAccess: Equatable {
 @Observable
 final class LibraryService: NSObject, PHPhotoLibraryChangeObserver {
     private(set) var access = LibraryAccess(PHPhotoLibrary.authorizationStatus(for: .readWrite))
-    private(set) var assetCount: Int?
+    /// Bumped on every library change; the Indexer syncs when it moves.
+    private(set) var changeCount = 0
 
     #if DEBUG
     /// Set by hand each launch, never persisted: destructive calls stay blocked until you
@@ -38,24 +39,20 @@ final class LibraryService: NSObject, PHPhotoLibraryChangeObserver {
         reload()
     }
 
-    /// Re-reads the authorization status (it can change in System Settings) and the count.
+    /// Re-reads the authorization status, which can change in System Settings.
     func refresh() {
         access = LibraryAccess(PHPhotoLibrary.authorizationStatus(for: .readWrite))
         reload()
     }
 
     private func reload() {
-        guard access.canRead else { assetCount = nil; return }
-        if !observing {
-            PHPhotoLibrary.shared().register(self)
-            observing = true
-        }
-        assetCount = PHAsset.fetchAssets(with: nil).count
+        guard access.canRead, !observing else { return }
+        PHPhotoLibrary.shared().register(self)
+        observing = true
     }
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
-        // shortcut: a full recount on every change; the Indexer (M2) will use change details instead.
-        Task { @MainActor in self.reload() }
+        Task { @MainActor in self.changeCount += 1 }
     }
 
     // MARK: Applying approved changes

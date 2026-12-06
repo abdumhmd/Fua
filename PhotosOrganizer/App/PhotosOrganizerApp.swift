@@ -3,10 +3,16 @@ import SwiftUI
 @main
 struct PhotosOrganizerApp: App {
     @State private var library = LibraryService()
+    @State private var index = LibraryIndex(container: Store.makeContainer())
+
+    /// Unit tests run inside the app; keep them from indexing the real library.
+    private static let isTesting = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     var body: some Scene {
         WindowGroup("Photos Organizer") {
-            RootView().environment(library)
+            if !Self.isTesting {
+                RootView().environment(library).environment(index)
+            }
         }
         .windowStyle(.hiddenTitleBar)
         .commands { AppCommands() }
@@ -43,7 +49,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if library.access.canRead {
-                LibraryOverview()
+                DashboardView()
             } else {
                 AccessView()
             }
