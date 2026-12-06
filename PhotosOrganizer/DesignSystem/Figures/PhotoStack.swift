@@ -25,9 +25,11 @@ struct PhotoStack: View {
     }
 }
 
-private struct PhotoStackDrawing: View, Animatable {
+struct PhotoStackDrawing: View, Animatable {
     var fan: Double
     let frames: Int
+    /// 1 draws the figure's 0.9pt line; the app icon thickens it so small sizes still read.
+    var lineScale: CGFloat = 1
     var animatableData: Double {
         get { fan }
         set { fan = newValue }
@@ -38,7 +40,7 @@ private struct PhotoStackDrawing: View, Animatable {
 
     var body: some View {
         Canvas { ctx, size in
-            let line = Iso.fit(&ctx, size)
+            let line = Iso.fit(&ctx, size) * lineScale
             for i in 0..<frames {
                 let t = Double(i) / Double(max(frames - 1, 1)) // 0 at the bottom, 1 at the top
                 let isTop = i == frames - 1
