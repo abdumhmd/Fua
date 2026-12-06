@@ -116,7 +116,7 @@ struct MainView: View {
         }
         .buttonStyle(.plain)
         .keyboardShortcut(KeyEquivalent(key), modifiers: .command)
-        .help("\(title) (⌘\(key))")
+        .help("\(title) (⌘\(String(key)))")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
