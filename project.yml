@@ -1,0 +1,48 @@
+# Generate the Xcode project with: xcodegen   (the .xcodeproj is not committed)
+name: PhotosOrganizer
+options:
+  bundleIdPrefix: com.fuafesh
+  deploymentTarget:
+    macOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ARCHS: arm64
+    CODE_SIGN_IDENTITY: "-"   # sign to run locally; set DEVELOPMENT_TEAM to use your Personal Team
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  PhotosOrganizer:
+    type: application
+    platform: macOS
+    sources: [PhotosOrganizer]
+    settings:
+      base:
+        PRODUCT_NAME: PhotosOrganizer
+        PRODUCT_BUNDLE_IDENTIFIER: com.fuafesh.PhotosOrganizer
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+    info:
+      path: PhotosOrganizer/App/Info.plist
+      properties:
+        CFBundleDisplayName: Photos Organizer
+        CFBundleName: Photos Organizer
+        LSApplicationCategoryType: public.app-category.photography
+        NSPhotoLibraryUsageDescription: Photos Organizer looks for screenshots, duplicates and similar shots in your library. It changes nothing until you approve a batch, and nothing leaves this Mac.
+        ATSApplicationFontsPath: "."
+    entitlements:
+      path: PhotosOrganizer/App/PhotosOrganizer.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.personal-information.photos-library: true
+    scheme:
+      testTargets: [PhotosOrganizerTests]
+  PhotosOrganizerTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [PhotosOrganizerTests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: PhotosOrganizer
