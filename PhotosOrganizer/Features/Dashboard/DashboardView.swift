@@ -1,14 +1,9 @@
 import SwiftUI
 
-/// Where the library's space goes, by kind and by year. Syncs the index on appear and on every library change.
+/// Where the library's space goes, by kind and by year.
 struct DashboardView: View {
-    @Environment(LibraryService.self) private var library
-    @Environment(LibraryIndex.self) private var index
-
     var body: some View {
         ScrollView { DashboardContent() }
-            .task { index.sync() }
-            .onChange(of: library.changeCount) { index.sync() }
     }
 }
 
@@ -48,10 +43,6 @@ struct DashboardContent: View {
                 }
 
                 if library.access == .limited { limitedNote }
-
-                #if DEBUG
-                DebugGate()
-                #endif
             }
             .padding(DS.Space.xxxl)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,7 +58,7 @@ struct DashboardContent: View {
                 Eyebrow("Indexing")
                 Text("Reading your library").font(DS.Typeface.display).foregroundStyle(.ink)
                 if let progress = index.activeProgress {
-                    ProgressLine(progress: progress)
+                    ProgressLine(done: progress.done, total: progress.total)
                 }
                 Text("Only details are read: dates, sizes, kinds. Quit any time; it picks up where it stopped.")
                     .font(DS.Typeface.body).foregroundStyle(.muted)
@@ -81,7 +72,7 @@ struct DashboardContent: View {
         VStack(alignment: .leading, spacing: DS.Space.s) {
             Eyebrow("Library · \(items(summary.total.count)) · \(bytes(summary.total.bytes))")
             Text("Where your space goes").font(DS.Typeface.display).foregroundStyle(.ink)
-            if let progress = index.activeProgress { ProgressLine(progress: progress) }
+            if let progress = index.activeProgress { ProgressLine(done: progress.done, total: progress.total) }
         }
     }
 
@@ -155,60 +146,7 @@ struct DashboardContent: View {
         count == 1 ? "1 item" : "\(count.formatted()) items"
     }
 
-    private func bytes(_ value: Int64) -> String {
-        value.formatted(.byteCount(style: .file))
-    }
-
     private func percent(_ part: Int64, of whole: Int64) -> String {
         (whole > 0 ? Double(part) / Double(whole) : 0).formatted(.percent.precision(.fractionLength(0)))
     }
 }
-
-/// A hairline track with a muted fill.
-private struct Bar: View {
-    let fraction: Double
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Rectangle().fill(.hairline)
-                Rectangle().fill(.muted).frame(width: proxy.size.width * min(max(fraction, 0), 1))
-            }
-        }
-        .frame(height: DS.Space.xs)
-        .frame(minWidth: 120)
-    }
-}
-
-private struct ProgressLine: View {
-    let progress: Indexer.Progress
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: DS.Space.xs) {
-            Bar(fraction: Double(progress.done) / Double(max(progress.total, 1))).frame(maxWidth: 360)
-            Text("\(progress.done.formatted()) of \(progress.total.formatted())")
-                .font(DS.Typeface.technical).foregroundStyle(.muted)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-#if DEBUG
-private struct DebugGate: View {
-    @Environment(LibraryService.self) private var library
-
-    var body: some View {
-        @Bindable var library = library
-        VStack(alignment: .leading, spacing: DS.Space.s) {
-            Eyebrow("Debug")
-            Toggle("This is a test library. Allow destructive calls.", isOn: $library.debugTestLibraryConfirmed)
-                .toggleStyle(.checkbox)
-                .font(DS.Typeface.label).foregroundStyle(.ink)
-            Text("Off at every launch. Open Photos with Option held to switch to a test library first.")
-                .font(DS.Typeface.technical).foregroundStyle(.muted)
-        }
-        .frame(maxWidth: 560, alignment: .leading)
-        .hairlineCard()
-    }
-}
-#endif
