@@ -48,6 +48,45 @@ nonisolated struct AssetSnapshot: Sendable, Equatable {
     }
 }
 
+/// What the Analyzer measured on an image's thumbnail. Bump `Analyzer.version` to measure everything again.
+@Model nonisolated final class AssetFeatures {
+    @Attribute(.unique) var localIdentifier: String
+    var analyzerVersion: Int
+    /// Vision's overall aesthetics score, -1…1. Nil when no thumbnail was on this Mac.
+    var aestheticsScore: Float?
+    /// Vision's guess that this is a receipt, document, whiteboard or similar.
+    var isUtility: Bool
+    /// Variance of the Laplacian on the 256px grey thumbnail; low means blurry.
+    var sharpness: Double?
+    var analyzedAt: Date
+
+    init(localIdentifier: String, analyzerVersion: Int, aestheticsScore: Float?, isUtility: Bool, sharpness: Double?) {
+        self.localIdentifier = localIdentifier
+        self.analyzerVersion = analyzerVersion
+        self.aestheticsScore = aestheticsScore
+        self.isUtility = isUtility
+        self.sharpness = sharpness
+        analyzedAt = .now
+    }
+}
+
+/// The staging tray. Nothing here touches the library until the user applies it.
+@Model nonisolated final class StagedAction {
+    @Attribute(.unique) var assetID: String
+    var action: String  // "delete" for now
+    var reason: String
+    var bytes: Int64
+    var createdAt: Date
+
+    init(assetID: String, action: String = "delete", reason: String, bytes: Int64) {
+        self.assetID = assetID
+        self.action = action
+        self.reason = reason
+        self.bytes = bytes
+        createdAt = .now
+    }
+}
+
 /// A single row that drives incremental scans.
 @Model nonisolated final class ScanState {
     /// Library state the cache matches, once a full scan has finished. Archived PHPersistentChangeToken.
@@ -60,7 +99,7 @@ nonisolated struct AssetSnapshot: Sendable, Equatable {
 }
 
 nonisolated enum Store {
-    static let schema = Schema([AssetRecord.self, ScanState.self])
+    static let schema = Schema([AssetRecord.self, AssetFeatures.self, StagedAction.self, ScanState.self])
 
     /// The cache can always be rebuilt, so a store that fails to open (say, after a schema change) is deleted.
     static func makeContainer() -> ModelContainer {

@@ -2,14 +2,16 @@ import Foundation
 import Photos
 import SwiftData
 
+/// How far a long job has got.
+nonisolated struct WorkProgress: Sendable, Equatable {
+    var done: Int
+    var total: Int
+    var isActive: Bool { done < total }
+}
+
 /// Keeps the AssetRecord cache in step with the library. Reads only; never changes the library.
 @ModelActor
 actor Indexer {
-    struct Progress: Sendable, Equatable {
-        var done: Int
-        var total: Int
-    }
-
     nonisolated static let batchSize = 200
 
     /// What the cache holds now, or nil until a first full scan has finished.
@@ -19,7 +21,7 @@ actor Indexer {
 
     /// Brings the cache up to date: from the change history when it can, by a full scan when it must.
     /// A full scan saves after every batch, so one cut short by a quit resumes where it stopped.
-    func sync(progress: @Sendable (Progress) -> Void) async throws -> StorageSummary {
+    func sync(progress: @Sendable (WorkProgress) -> Void) async throws -> StorageSummary {
         let state = try state()
         if let data = state.changeToken, let token = Self.decode(data) {
             do {
@@ -36,7 +38,7 @@ actor Indexer {
 
     // MARK: Scans
 
-    private func fullScan(state: ScanState, progress: (Progress) -> Void) async throws {
+    private func fullScan(state: ScanState, progress: (WorkProgress) -> Void) async throws {
         if state.scanStartToken == nil {
             state.scanStartToken = try Self.encode(PHPhotoLibrary.shared().currentChangeToken)
             try modelContext.save()
@@ -53,12 +55,12 @@ actor Indexer {
         try deleteRecords(cached.subtracting(seen))
 
         var done = fetch.count - pending.count
-        progress(Progress(done: done, total: fetch.count))
+        progress(WorkProgress(done: done, total: fetch.count))
         for batch in LibraryService.batches(pending, size: Self.batchSize) {
             try Task.checkCancellation()
             try await upsert(batch)
             done += batch.count
-            progress(Progress(done: done, total: fetch.count))
+            progress(WorkProgress(done: done, total: fetch.count))
         }
 
         let start = state.scanStartToken!
@@ -112,6 +114,8 @@ actor Indexer {
         guard !ids.isEmpty else { return }
         let list = Array(ids)
         try modelContext.delete(model: AssetRecord.self, where: #Predicate { list.contains($0.localIdentifier) })
+        try modelContext.delete(model: AssetFeatures.self, where: #Predicate { list.contains($0.localIdentifier) })
+        try modelContext.delete(model: StagedAction.self, where: #Predicate { list.contains($0.assetID) })
         try modelContext.save()
     }
 
