@@ -8,7 +8,9 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     ARCHS: arm64
-    CODE_SIGN_IDENTITY: "-"   # sign to run locally; set DEVELOPMENT_TEAM to use your Personal Team
+    # A stable team signature keeps the Photos permission across rebuilds (ad-hoc "-" resets it each time).
+    CODE_SIGN_IDENTITY: Apple Development
+    DEVELOPMENT_TEAM: 4WWBUTAADR
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
 targets:
