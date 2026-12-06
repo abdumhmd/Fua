@@ -29,6 +29,16 @@ final class LibraryIndex {
         }
     }
 
+    func reset() async {
+        do {
+            try await indexer.reset()
+            summary = nil
+            progress = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     /// Progress of a scan still under way; nil when there is nothing to show.
     var activeProgress: WorkProgress? {
         progress?.isActive == true ? progress : nil

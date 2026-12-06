@@ -23,8 +23,8 @@ enum LibraryAccess: Equatable {
 @Observable
 final class LibraryService: NSObject, PHPhotoLibraryChangeObserver {
     private(set) var access = LibraryAccess(PHPhotoLibrary.authorizationStatus(for: .readWrite))
-    /// Bumped on every library change; the Indexer syncs when it moves.
-    private(set) var changeCount = 0
+    /// Called on the main actor when access first allows reading, and on every library change.
+    @ObservationIgnored var onChange: (() -> Void)?
 
     #if DEBUG
     /// Set by hand each launch, never persisted: destructive calls stay blocked until you
@@ -49,10 +49,11 @@ final class LibraryService: NSObject, PHPhotoLibraryChangeObserver {
         guard access.canRead, !observing else { return }
         PHPhotoLibrary.shared().register(self)
         observing = true
+        onChange?()
     }
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
-        Task { @MainActor in self.changeCount += 1 }
+        Task { @MainActor in self.onChange?() }
     }
 
     // MARK: Applying approved changes

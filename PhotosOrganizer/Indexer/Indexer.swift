@@ -15,6 +15,14 @@ actor Indexer {
     nonisolated static let batchSize = 200
 
     /// What the cache holds now, or nil until a first full scan has finished.
+    /// Deletes everything cached about the library. Staged actions stay: they name real assets.
+    func reset() throws {
+        try modelContext.delete(model: AssetFeatures.self)
+        try modelContext.delete(model: AssetRecord.self)
+        try modelContext.delete(model: ScanState.self)
+        try modelContext.save()
+    }
+
     func cachedSummary() throws -> StorageSummary? {
         try state().changeToken == nil ? nil : summary()
     }

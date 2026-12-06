@@ -2,14 +2,20 @@ import SwiftUI
 
 @main
 struct PhotosOrganizerApp: App {
-    @State private var library = LibraryService()
+    @State private var library: LibraryService
     @State private var index: LibraryIndex
     @State private var cleanup: Cleanup
+    @State private var pipeline: Pipeline
 
     init() {
         let container = Store.makeContainer()
-        _index = State(initialValue: LibraryIndex(container: container))
-        _cleanup = State(initialValue: Cleanup(container: container))
+        let library = LibraryService(), index = LibraryIndex(container: container), cleanup = Cleanup(container: container)
+        let pipeline = Pipeline(library: library, index: index, cleanup: cleanup)
+        _library = State(initialValue: library)
+        _index = State(initialValue: index)
+        _cleanup = State(initialValue: cleanup)
+        _pipeline = State(initialValue: pipeline)
+        if !Self.isTesting { pipeline.start() }
     }
 
     /// Unit tests run inside the app; keep them from indexing the real library.
@@ -18,11 +24,15 @@ struct PhotosOrganizerApp: App {
     var body: some Scene {
         WindowGroup("Photos Organizer") {
             if !Self.isTesting {
-                RootView().environment(library).environment(index).environment(cleanup)
+                RootView().environment(library).environment(index).environment(cleanup).environment(pipeline)
             }
         }
         .windowStyle(.hiddenTitleBar)
         .commands { AppCommands() }
+
+        Settings {
+            SettingsView().environment(cleanup).environment(pipeline)
+        }
 
         Window("Acknowledgements", id: "acknowledgements") {
             AcknowledgementsView()
@@ -59,19 +69,12 @@ private struct AppCommands: Commands {
 
 struct RootView: View {
     @Environment(LibraryService.self) private var library
-    @Environment(LibraryIndex.self) private var index
-    @Environment(Cleanup.self) private var cleanup
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.light
 
     var body: some View {
         Group {
             if library.access.canRead {
                 MainView()
-                    // Every library change restarts the pipeline; each stage resumes from what it saved.
-                    .task(id: library.changeCount) {
-                        await index.sync()
-                        await cleanup.refresh()
-                    }
             } else {
                 AccessView()
             }
