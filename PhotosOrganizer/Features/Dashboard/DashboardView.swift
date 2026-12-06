@@ -16,6 +16,10 @@ struct DashboardContent: View {
     @Environment(LibraryService.self) private var library
     @Environment(LibraryIndex.self) private var index
     @Environment(\.openURL) private var openURL
+    @State private var width: CGFloat = 0
+
+    /// Wide enough for kinds and years side by side.
+    private var isWide: Bool { width >= 1280 }
 
     var body: some View {
             VStack(alignment: .leading, spacing: DS.Space.xxl) {
@@ -24,8 +28,13 @@ struct DashboardContent: View {
                     if summary.total.count == 0 {
                         Text("Your library is empty.").font(DS.Typeface.callout).foregroundStyle(.muted)
                     } else {
-                        kinds(summary)
-                        years(summary)
+                        let columns = isWide
+                            ? AnyLayout(HStackLayout(alignment: .top, spacing: DS.Space.xxl))
+                            : AnyLayout(VStackLayout(alignment: .leading, spacing: DS.Space.xxl))
+                        columns {
+                            kinds(summary)
+                            years(summary)
+                        }
                     }
                 } else {
                     firstScan
@@ -45,8 +54,8 @@ struct DashboardContent: View {
                 #endif
             }
             .padding(DS.Space.xxxl)
-            .frame(maxWidth: 960, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     // MARK: Sections
