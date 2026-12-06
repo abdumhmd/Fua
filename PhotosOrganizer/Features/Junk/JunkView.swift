@@ -11,6 +11,9 @@ struct JunkView: View {
 struct JunkContent: View {
     @Environment(Cleanup.self) private var cleanup
     @State private var filter: JunkReason?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var focused: String?
+    @State private var gridWidth: CGFloat = 0
 
     private var items: [JunkItem] {
         guard let filter else { return cleanup.junk }
@@ -21,6 +24,7 @@ struct JunkContent: View {
         let items = items
         let allStaged = !items.isEmpty && items.allSatisfy { cleanup.isStaged($0.id) }
 
+        ScrollViewReader { proxy in
         VStack(alignment: .leading, spacing: DS.Space.xl) {
             VStack(alignment: .leading, spacing: DS.Space.s) {
                 Eyebrow("Junk · \(count(cleanup.junk.count)) · \(bytes(cleanup.junk.reduce(0) { $0 + $1.bytes }))")
@@ -61,13 +65,25 @@ struct JunkContent: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: DS.Space.m)],
                           alignment: .leading, spacing: DS.Space.l) {
                     ForEach(items) { item in
-                        JunkTile(item: item, staged: cleanup.isStaged(item.id)) { cleanup.toggle(item.entry) }
+                        JunkTile(item: item, staged: cleanup.isStaged(item.id), focused: focused == item.id) {
+                            focused = item.id
+                            cleanup.toggle(item.entry)
+                        }
                     }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
             }
         }
         .padding(DS.Space.xxxl)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(KeyboardGrid(rows: KeyboardGrid.rows(items.map(\.id), columns: KeyboardGrid.columns(width: gridWidth)),
+                               focused: $focused) { id in
+            if let item = items.first(where: { $0.id == id }) { cleanup.toggle(item.entry) }
+        })
+        .onChange(of: focused) { _, id in
+            if let id { withAnimation(reduceMotion ? nil : DS.Motion.choose) { proxy.scrollTo(id) } }
+        }
+        }
     }
 
     private var filterPicker: some View {
@@ -87,10 +103,12 @@ struct JunkContent: View {
 private struct JunkTile: View {
     let item: JunkItem
     let staged: Bool
+    let focused: Bool
     let toggle: () -> Void
 
     var body: some View {
-        StageTile(id: item.id, label: item.reasonText, detail: detail, help: help, staged: staged, toggle: toggle)
+        StageTile(id: item.id, label: item.reasonText, detail: detail, help: help, staged: staged, focused: focused,
+                  toggle: toggle)
     }
 
     private var detail: String {

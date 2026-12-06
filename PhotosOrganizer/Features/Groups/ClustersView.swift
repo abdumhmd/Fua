@@ -13,12 +13,19 @@ struct ClustersView: View {
 struct ClustersContent: View {
     let kind: Grouper.Kind
     @Environment(Cleanup.self) private var cleanup
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var focused: String?
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let clusters = kind == .duplicate ? cleanup.duplicates : cleanup.similar
+        // The card's grid is narrower than the list by the card's padding on both sides.
+        let columns = KeyboardGrid.columns(width: width - 2 * DS.Space.l)
+        let rows = clusters.flatMap { KeyboardGrid.rows($0.members.map(\.id), columns: columns) }
         let suggested = clusters.flatMap(\.suggested)
         let allStaged = !suggested.isEmpty && suggested.allSatisfy { cleanup.isStaged($0.id) }
 
+        ScrollViewReader { proxy in
         VStack(alignment: .leading, spacing: DS.Space.xl) {
             VStack(alignment: .leading, spacing: DS.Space.s) {
                 Eyebrow("\(kind == .duplicate ? "Duplicates" : "Similar shots") · \(groups(clusters.count)) · \(bytes(suggested.reduce(0) { $0 + $1.bytes })) to reclaim")
@@ -53,12 +60,22 @@ struct ClustersContent: View {
                 }
             } else {
                 LazyVStack(alignment: .leading, spacing: DS.Space.l) {
-                    ForEach(clusters) { ClusterCard(cluster: $0, entry: entry) }
+                    ForEach(clusters) { ClusterCard(cluster: $0, entry: entry, focused: $focused) }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             }
         }
         .padding(DS.Space.xxxl)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(KeyboardGrid(rows: rows, focused: $focused) { id in
+            if let photo = clusters.lazy.flatMap(\.members).first(where: { $0.id == id }) { cleanup.toggle(entry(photo)) }
+        })
+        .onChange(of: focused) { _, id in
+            // Lazy cards may not exist yet, so scroll to the card, which the outer stack knows.
+            guard let id, let card = clusters.first(where: { $0.members.contains { $0.id == id } }) else { return }
+            withAnimation(reduceMotion ? nil : DS.Motion.choose) { proxy.scrollTo(card.id) }
+        }
+        }
     }
 
     private func entry(_ photo: Grouper.Photo) -> Cleanup.Entry {
@@ -71,6 +88,7 @@ struct ClustersContent: View {
 private struct ClusterCard: View {
     let cluster: Grouper.Cluster
     let entry: (Grouper.Photo) -> Cleanup.Entry
+    @Binding var focused: String?
     @Environment(Cleanup.self) private var cleanup
 
     var body: some View {
@@ -97,7 +115,10 @@ private struct ClusterCard: View {
                     let isBest = photo.id == cluster.best.id
                     StageTile(id: photo.id, label: label(photo, isBest: isBest), detail: detail(photo),
                               help: help(photo, sharpest: sharpest), badge: isBest ? "Best" : nil,
-                              staged: cleanup.isStaged(photo.id)) { cleanup.toggle(entry(photo)) }
+                              staged: cleanup.isStaged(photo.id), focused: focused == photo.id) {
+                        focused = photo.id
+                        cleanup.toggle(entry(photo))
+                    }
                 }
             }
         }

@@ -7,6 +7,8 @@ struct MainView: View {
     enum Section: Hashable { case dashboard, junk, duplicates, similar, tuning }
 
     @Environment(Cleanup.self) private var cleanup
+    @Environment(LibraryIndex.self) private var index
+    @Environment(Pipeline.self) private var pipeline
     @State private var section = Section.dashboard
     @State private var showTray = true
 
@@ -47,14 +49,15 @@ struct MainView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: DS.Space.xs) {
-            item("Dashboard", .dashboard)
-            item("Junk", .junk, count: cleanup.junk.count)
-            item("Duplicates", .duplicates, count: cleanup.duplicates.count)
-            item("Similar shots", .similar, count: cleanup.similar.count)
+            item("Dashboard", .dashboard, key: "1")
+            item("Junk", .junk, count: cleanup.junk.count, key: "2")
+            item("Duplicates", .duplicates, count: cleanup.duplicates.count, key: "3")
+            item("Similar shots", .similar, count: cleanup.similar.count, key: "4")
             #if DEBUG
-            item("Similarity debug", .tuning)
+            item("Similarity debug", .tuning, key: "5")
             #endif
             Spacer()
+            activity
             Button(showTray ? "Hide tray" : "Show tray · \(cleanup.staged.count.formatted())") {
                 showTray.toggle()
             }
@@ -67,7 +70,30 @@ struct MainView: View {
         .padding(.bottom, DS.Space.l)
     }
 
-    private func item(_ title: String, _ target: Section, count: Int? = nil) -> some View {
+    /// Indexing or analysis under way, from any screen, with a pause.
+    @ViewBuilder private var activity: some View {
+        let work = index.activeProgress.map { ("Indexing", $0) }
+            ?? cleanup.analysis.flatMap { $0.isActive ? ("Analyzing", $0) : nil }
+        if let (title, progress) = work {
+            VStack(alignment: .leading, spacing: DS.Space.s) {
+                Eyebrow(pipeline.isPaused ? "\(title) · paused" : title)
+                Bar(fraction: Double(progress.done) / Double(max(progress.total, 1)))
+                HStack {
+                    Text("\(progress.done.formatted()) of \(progress.total.formatted())")
+                        .font(DS.Typeface.technical).foregroundStyle(.muted)
+                    Spacer()
+                    Button(pipeline.isPaused ? "Resume" : "Pause") {
+                        pipeline.isPaused ? pipeline.resume() : pipeline.pause()
+                    }
+                    .buttonStyle(.quiet)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .padding(.bottom, DS.Space.m)
+        }
+    }
+
+    private func item(_ title: String, _ target: Section, count: Int? = nil, key: Character) -> some View {
         let selected = section == target
         return Button { section = target } label: {
             HStack {
@@ -89,6 +115,8 @@ struct MainView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .keyboardShortcut(KeyEquivalent(key), modifiers: .command)
+        .help("\(title) (⌘\(key))")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -9,6 +9,8 @@ struct StageTile: View {
     /// A word over the corner of the photo, such as "Best".
     var badge: String?
     let staged: Bool
+    /// Where the arrow keys are: a ring just outside the photo.
+    var focused = false
     let toggle: () -> Void
 
     var body: some View {
@@ -18,6 +20,13 @@ struct StageTile: View {
                     .clipShape(.rect(cornerRadius: DS.Radius.m))
                     .overlay(RoundedRectangle(cornerRadius: DS.Radius.m)
                         .strokeBorder(staged ? .ink : .hairline, lineWidth: staged ? 2 : DS.Stroke.hairline))
+                    .overlay {
+                        if focused {
+                            RoundedRectangle(cornerRadius: DS.Radius.l)
+                                .strokeBorder(.muted, lineWidth: DS.Stroke.hairline)
+                                .padding(-DS.Space.xs)
+                        }
+                    }
                     .overlay(alignment: .topLeading) {
                         if let badge {
                             Text(badge.uppercased())

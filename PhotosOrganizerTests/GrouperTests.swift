@@ -116,3 +116,25 @@ enum Pictures {
         return context.makeImage()
     }
 }
+
+struct KeyboardGridTests {
+    let rows = [["a", "b", "c"], ["d"], ["e", "f"]]
+
+    @Test func leftAndRightFollowReadingOrderAcrossRows() {
+        #expect(KeyboardGrid.move(from: "c", key: .rightArrow, in: rows) == "d")
+        #expect(KeyboardGrid.move(from: "d", key: .leftArrow, in: rows) == "c")
+        #expect(KeyboardGrid.move(from: "f", key: .rightArrow, in: rows) == "f")
+    }
+
+    @Test func upAndDownKeepTheColumnClampedToShortRows() {
+        #expect(KeyboardGrid.move(from: "c", key: .downArrow, in: rows) == "d")
+        #expect(KeyboardGrid.move(from: "d", key: .downArrow, in: rows) == "e")
+        #expect(KeyboardGrid.move(from: "f", key: .upArrow, in: rows) == "d")
+        #expect(KeyboardGrid.move(from: "a", key: .upArrow, in: rows) == "a")
+    }
+
+    @Test func nothingFocusedStartsAtTheFirst() {
+        #expect(KeyboardGrid.move(from: nil, key: .downArrow, in: rows) == "a")
+        #expect(KeyboardGrid.columns(width: 136) == 1 && KeyboardGrid.columns(width: 3 * 136 + 2 * 12) == 3)
+    }
+}
