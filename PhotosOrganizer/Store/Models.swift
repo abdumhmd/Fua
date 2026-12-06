@@ -1,0 +1,79 @@
+import Foundation
+import SwiftData
+
+/// Plain values read from one PHAsset. Sendable, so the Indexer can build them in parallel.
+nonisolated struct AssetSnapshot: Sendable, Equatable {
+    var localIdentifier: String
+    var creationDate: Date?
+    var mediaType: Int          // PHAssetMediaType raw value
+    var mediaSubtypes: UInt     // PHAssetMediaSubtype raw value
+    var burstIdentifier: String?
+    var pixelWidth: Int
+    var pixelHeight: Int
+    var fileSizeBytes: Int64
+    var isFavorite: Bool
+    var isHidden: Bool
+    var latitude: Double?
+    var longitude: Double?
+}
+
+/// One per asset, keyed by localIdentifier. A cache: safe to delete and rebuild from the library.
+@Model nonisolated final class AssetRecord {
+    @Attribute(.unique) var localIdentifier: String
+    var creationDate: Date?
+    var mediaType: Int
+    var mediaSubtypes: UInt
+    var burstIdentifier: String?
+    var pixelWidth: Int
+    var pixelHeight: Int
+    var fileSizeBytes: Int64
+    var isFavorite: Bool
+    var isHidden: Bool
+    var latitude: Double?
+    var longitude: Double?
+
+    init(_ s: AssetSnapshot) {
+        localIdentifier = s.localIdentifier
+        creationDate = s.creationDate
+        mediaType = s.mediaType
+        mediaSubtypes = s.mediaSubtypes
+        burstIdentifier = s.burstIdentifier
+        pixelWidth = s.pixelWidth
+        pixelHeight = s.pixelHeight
+        fileSizeBytes = s.fileSizeBytes
+        isFavorite = s.isFavorite
+        isHidden = s.isHidden
+        latitude = s.latitude
+        longitude = s.longitude
+    }
+}
+
+/// A single row that drives incremental scans.
+@Model nonisolated final class ScanState {
+    /// Library state the cache matches, once a full scan has finished. Archived PHPersistentChangeToken.
+    var changeToken: Data?
+    /// Taken when a full scan starts and kept across quits, so a resumed scan catches up from there.
+    var scanStartToken: Data?
+    var lastFullScan: Date?
+
+    init() {}
+}
+
+nonisolated enum Store {
+    static let schema = Schema([AssetRecord.self, ScanState.self])
+
+    /// The cache can always be rebuilt, so a store that fails to open (say, after a schema change) is deleted.
+    static func makeContainer() -> ModelContainer {
+        let config = ModelConfiguration(schema: schema)
+        if let container = try? ModelContainer(for: schema, configurations: config) { return container }
+        let url = config.url
+        for suffix in ["", "-wal", "-shm"] {
+            try? FileManager.default.removeItem(at: URL(fileURLWithPath: url.path + suffix))
+        }
+        do {
+            return try ModelContainer(for: schema, configurations: config)
+        } catch {
+            fatalError("Cannot create the cache at \(url.path): \(error)")
+        }
+    }
+}
