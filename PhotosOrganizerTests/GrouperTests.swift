@@ -37,10 +37,18 @@ struct GrouperTests {
         #expect(abs(Grouper.distance(floats(a), floats(b)) - (try a.distance(to: b))) < 1e-3)
     }
 
-    @Test func closeInTimeAndLookJoinTransitively() {
+    @Test func aChainSplitsAroundTheBest() {
         let groups = Grouper.similar([
             photo("a", 0, [0, 0]), photo("b", 20, [0.3, 0]), photo("c", 40, [0.8, 0]), // a–b, b–c close; a–c not
-            photo("far", 30, [5, 5]),
+            photo("d", 50, [0.9, 0]), photo("far", 30, [5, 5]),
+        ], threshold: 0.5)
+        // a is best (earliest, all else equal): b joins it; c and d are close to each other but not to a.
+        #expect(Set(groups.map { Set($0.members.map(\.id)) }) == [["a", "b"], ["c", "d"]])
+    }
+
+    @Test func aBurstStaysWholeWhenOneFrameIsNear() {
+        let groups = Grouper.similar([
+            photo("a", 0, [0, 0]), photo("b", 1, [0.1, 0], burst: "x"), photo("c", 2, [3, 0], burst: "x"),
         ], threshold: 0.5)
         #expect(groups.map { Set($0.members.map(\.id)) } == [["a", "b", "c"]])
     }

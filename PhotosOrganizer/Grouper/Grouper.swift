@@ -72,8 +72,10 @@ nonisolated enum Grouper {
     /// would "match"; those are skipped. Confirm with the feature print if real duplicates get missed.
     static func isDistinctive(_ hash: UInt64) -> Bool { (4...60).contains(hash.nonzeroBitCount) }
 
-    /// Photos within `window` of each other whose prints are closer than `threshold`, joined transitively.
-    /// A burst is always one group. Groups wholly inside a duplicate group are left to that one.
+    /// Photos within `window` of each other whose prints are closer than `threshold`. Joined transitively
+    /// to find candidates, then each candidate set is split around its best photo, so every photo in a group
+    /// is close to the one kept, not merely to a neighbour (A~B~C chains drifted into 99-photo groups).
+    /// A burst is always kept together. Groups wholly inside a duplicate group are left to that one.
     static func similar(_ photos: [Photo], threshold: Double, excluding duplicates: [Cluster] = []) -> [Cluster] {
         let dated = photos.filter { $0.date != nil }.sorted { $0.date! < $1.date! }
         var sets = UnionFind(dated.count)
@@ -92,12 +94,30 @@ nonisolated enum Grouper {
         let duplicateSets = duplicates.map { Set($0.members.map(\.id)) }
         return Dictionary(grouping: dated.indices) { sets.find($0) }
             .values.filter { $0.count > 1 }
-            .map { cluster(.similar, $0.map { dated[$0] }) }
+            .flatMap { split($0.map { dated[$0] }, threshold: threshold) }
             .filter { group in
                 let ids = Set(group.members.map(\.id))
                 return !duplicateSets.contains { ids.isSubset(of: $0) }
             }
             .sorted(by: newestFirst)
+    }
+
+    /// Takes the best photo left, gathers what is close to it plus any burst among those, and repeats.
+    /// What gathers nothing is left ungrouped.
+    private static func split(_ members: [Photo], threshold: Double) -> [Cluster] {
+        var rest = ranked(.similar, members)
+        var clusters: [Cluster] = []
+        while let center = rest.first {
+            let near = rest.filter { p in
+                p.id == center.id || (center.print.flatMap { a in p.print.map { distance(a, $0) < threshold } } ?? false)
+            }
+            let ids = Set(near.map(\.id)), bursts = Set(near.compactMap(\.burstID))
+            let group = rest.filter { ids.contains($0.id) || $0.burstID.map(bursts.contains) == true }
+            let taken = Set(group.map(\.id))
+            rest.removeAll { taken.contains($0.id) }
+            if group.count > 1 { clusters.append(cluster(.similar, group)) }
+        }
+        return clusters
     }
 
     static func runs(_ photos: [Photo]) -> [Run] {
