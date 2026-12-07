@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Arrow keys move a focus ring through rows of photos; Space stages or unstages the focused one.
+/// Arrow keys move a focus ring through rows of photos; Space stages or unstages the focused one,
+/// Return previews it.
 /// Left and right follow reading order; up and down keep the column, clamped to the shorter row.
 struct KeyboardGrid: ViewModifier {
     let rows: [[String]]
     @Binding var focused: String?
     let toggle: (String) -> Void
+    var preview: (String) -> Void = { _ in }
     @FocusState private var hasFocus: Bool
 
     func body(content: Content) -> some View {
@@ -14,8 +16,10 @@ struct KeyboardGrid: ViewModifier {
             .focused($hasFocus)
             .focusEffectDisabled()
             .onAppear { hasFocus = true }
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .space]) { press in
-                if press.key == .space, let focused {
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .space, .return]) { press in
+                if press.key == .return, let focused {
+                    preview(focused)
+                } else if press.key == .space, let focused {
                     toggle(focused)
                 } else {
                     focused = KeyboardGrid.move(from: focused, key: press.key, in: rows)

@@ -15,6 +15,7 @@ struct ClustersContent: View {
     @Environment(Cleanup.self) private var cleanup
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var focused: String?
+    @State private var previewing: String?
     @State private var width: CGFloat = 0
 
     var body: some View {
@@ -60,16 +61,26 @@ struct ClustersContent: View {
                 }
             } else {
                 LazyVStack(alignment: .leading, spacing: DS.Space.l) {
-                    ForEach(clusters) { ClusterCard(cluster: $0, entry: entry, focused: $focused) }
+                    ForEach(clusters) { ClusterCard(cluster: $0, entry: entry, focused: $focused, previewing: $previewing) }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             }
         }
         .padding(DS.Space.xxxl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(KeyboardGrid(rows: rows, focused: $focused) { id in
+        .modifier(KeyboardGrid(rows: rows, focused: $focused, toggle: { id in
             if let photo = clusters.lazy.flatMap(\.members).first(where: { $0.id == id }) { cleanup.toggle(entry(photo)) }
-        })
+        }, preview: { previewing = $0 }))
+        .sheet(isPresented: Binding(get: { previewing != nil }, set: { if !$0 { previewing = nil } })) {
+            // ← → walk through every group in order, so the best and its rivals sit next to each other.
+            PhotoPreview(ids: clusters.flatMap { $0.members.map(\.id) }, current: $previewing,
+                         caption: { id in caption(id, in: clusters) },
+                         isStaged: cleanup.isStaged,
+                         toggle: { id in
+                             if let photo = clusters.lazy.flatMap(\.members).first(where: { $0.id == id }) { cleanup.toggle(entry(photo)) }
+                         })
+        }
+        .onChange(of: previewing) { _, id in if let id { focused = id } }
         .onChange(of: focused) { _, id in
             // Lazy cards may not exist yet, so scroll to the card, which the outer stack knows.
             guard let id, let card = clusters.first(where: { $0.members.contains { $0.id == id } }) else { return }
@@ -82,6 +93,16 @@ struct ClustersContent: View {
         (photo.id, kind == .duplicate ? "Duplicate" : "Similar shot", photo.bytes)
     }
 
+    private func caption(_ id: String, in clusters: [Grouper.Cluster]) -> String {
+        guard let g = clusters.firstIndex(where: { $0.members.contains { $0.id == id } }),
+              let photo = clusters[g].members.first(where: { $0.id == id }) else { return "" }
+        let cluster = clusters[g]
+        let isBest = photo.id == cluster.best.id
+        return (["Group \((g + 1).formatted()) of \(clusters.count.formatted())", isBest ? "Best" : nil,
+                 ClusterCard.label(photo, isBest: isBest), ClusterCard.detail(photo, kind: cluster.kind)] as [String?])
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
     private func groups(_ n: Int) -> String { n == 1 ? "1 group" : "\(n.formatted()) groups" }
 }
 
@@ -89,6 +110,7 @@ private struct ClusterCard: View {
     let cluster: Grouper.Cluster
     let entry: (Grouper.Photo) -> Cleanup.Entry
     @Binding var focused: String?
+    @Binding var previewing: String?
     @Environment(Cleanup.self) private var cleanup
 
     var body: some View {
@@ -113,9 +135,10 @@ private struct ClusterCard: View {
                       alignment: .leading, spacing: DS.Space.l) {
                 ForEach(cluster.members) { photo in
                     let isBest = photo.id == cluster.best.id
-                    StageTile(id: photo.id, label: label(photo, isBest: isBest), detail: detail(photo),
+                    StageTile(id: photo.id, label: Self.label(photo, isBest: isBest), detail: Self.detail(photo, kind: cluster.kind),
                               help: help(photo, sharpest: sharpest), badge: isBest ? "Best" : nil,
-                              staged: cleanup.isStaged(photo.id), focused: focused == photo.id) {
+                              staged: cleanup.isStaged(photo.id), focused: focused == photo.id,
+                              preview: { previewing = photo.id }) {
                         focused = photo.id
                         cleanup.toggle(entry(photo))
                     }
@@ -134,14 +157,14 @@ private struct ClusterCard: View {
         return parts.joined(separator: " · ")
     }
 
-    private func label(_ photo: Grouper.Photo, isBest: Bool) -> String {
+    static func label(_ photo: Grouper.Photo, isBest: Bool) -> String {
         if photo.isFavorite { return "Favorite" }
         if photo.isProtected { return "In an album or hidden" }
         return isBest ? "Keep" : "Suggested"
     }
 
-    private func detail(_ photo: Grouper.Photo) -> String {
-        let when = cluster.kind == .duplicate
+    static func detail(_ photo: Grouper.Photo, kind: Grouper.Kind) -> String {
+        let when = kind == .duplicate
             ? photo.date?.formatted(.dateTime.year().month().day())
             : photo.date?.formatted(.dateTime.hour().minute().second())
         return [bytes(photo.bytes), when].compactMap { $0 }.joined(separator: " · ")

@@ -13,7 +13,8 @@ nonisolated enum Thumbnails {
         return options
     }
 
-    static func image(for asset: PHAsset, manager: PHImageManager) async -> NSImage? {
+    /// `side` above 256 is for showing a photo larger, never for analysis.
+    static func image(for asset: PHAsset, side: CGFloat = side, manager: PHImageManager) async -> NSImage? {
         await withCheckedContinuation { continuation in
             manager.requestImage(for: asset, targetSize: CGSize(width: side, height: side),
                                  contentMode: .aspectFit, options: options) { image, _ in

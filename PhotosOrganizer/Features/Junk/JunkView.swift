@@ -13,6 +13,7 @@ struct JunkContent: View {
     @State private var filter: JunkReason?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var focused: String?
+    @State private var previewing: String?
     @State private var gridWidth: CGFloat = 0
 
     private var items: [JunkItem] {
@@ -65,7 +66,8 @@ struct JunkContent: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: DS.Space.m)],
                           alignment: .leading, spacing: DS.Space.l) {
                     ForEach(items) { item in
-                        JunkTile(item: item, staged: cleanup.isStaged(item.id), focused: focused == item.id) {
+                        JunkTile(item: item, staged: cleanup.isStaged(item.id), focused: focused == item.id,
+                                 preview: { previewing = item.id }) {
                             focused = item.id
                             cleanup.toggle(item.entry)
                         }
@@ -77,9 +79,17 @@ struct JunkContent: View {
         .padding(DS.Space.xxxl)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(KeyboardGrid(rows: KeyboardGrid.rows(items.map(\.id), columns: KeyboardGrid.columns(width: gridWidth)),
-                               focused: $focused) { id in
+                               focused: $focused, toggle: { id in
             if let item = items.first(where: { $0.id == id }) { cleanup.toggle(item.entry) }
-        })
+        }, preview: { previewing = $0 }))
+        .sheet(isPresented: Binding(get: { previewing != nil }, set: { if !$0 { previewing = nil } })) {
+            PhotoPreview(ids: items.map(\.id), current: $previewing,
+                         caption: { id in items.first { $0.id == id }.map { "\($0.reasonText) · \(JunkTile.detail($0))" } ?? "" },
+                         isStaged: cleanup.isStaged,
+                         toggle: { id in if let item = items.first(where: { $0.id == id }) { cleanup.toggle(item.entry) } })
+        }
+        // The ring follows the last photo previewed.
+        .onChange(of: previewing) { _, id in if let id { focused = id } }
         .onChange(of: focused) { _, id in
             if let id { withAnimation(reduceMotion ? nil : DS.Motion.choose) { proxy.scrollTo(id) } }
         }
@@ -104,14 +114,15 @@ private struct JunkTile: View {
     let item: JunkItem
     let staged: Bool
     let focused: Bool
+    let preview: () -> Void
     let toggle: () -> Void
 
     var body: some View {
-        StageTile(id: item.id, label: item.reasonText, detail: detail, help: help, staged: staged, focused: focused,
-                  toggle: toggle)
+        StageTile(id: item.id, label: item.reasonText, detail: Self.detail(item), help: help, staged: staged,
+                  focused: focused, preview: preview, toggle: toggle)
     }
 
-    private var detail: String {
+    static func detail(_ item: JunkItem) -> String {
         [bytes(item.bytes), item.creationDate?.formatted(.dateTime.year().month().day())]
             .compactMap { $0 }.joined(separator: " · ")
     }

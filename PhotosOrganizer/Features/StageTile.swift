@@ -11,7 +11,10 @@ struct StageTile: View {
     let staged: Bool
     /// Where the arrow keys are: a ring just outside the photo.
     var focused = false
+    /// Opens the larger preview, from a button that shows on hover.
+    var preview: (() -> Void)?
     let toggle: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         Button(action: toggle) {
@@ -53,6 +56,26 @@ struct StageTile: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // A sibling of the tile's button, not inside it, so clicking it never stages.
+        // The square matches the photo above the labels.
+        .overlay(alignment: .top) {
+            if let preview, hovering || focused {
+                Color.clear.aspectRatio(1, contentMode: .fit)
+                    .overlay(alignment: .bottomTrailing) {
+                        Button("Preview", systemImage: "arrow.up.left.and.arrow.down.right", action: preview)
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.ink)
+                            .frame(width: 24, height: 24)
+                            .background(.paper, in: .rect(cornerRadius: DS.Radius.s))
+                            .buttonStyle(.plain)
+                            .padding(DS.Space.s)
+                            .help("Preview (Return)")
+                    }
+            }
+        }
+        .onHover { hovering = $0 }
+        .accessibilityAction(named: "Preview") { preview?() }
         .help(help)
         .accessibilityLabel([badge, label, detail].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint(staged ? "Staged. Activate to unstage." : "Activate to stage for removal.")
