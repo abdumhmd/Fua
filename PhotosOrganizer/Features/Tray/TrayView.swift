@@ -13,7 +13,7 @@ struct TrayView: View {
                 Spacer(minLength: 0)
                 TrayFigure().frame(maxWidth: 240).frame(maxWidth: .infinity)
                 Text("Nothing staged").font(DS.Typeface.title).foregroundStyle(.ink)
-                Text("Click a photo in Junk to stage it. Your library changes only when you apply the tray.")
+                Text("Click a photo in Junk, Duplicates or Similar shots to stage it. Your library changes only when you apply the tray.")
                     .font(DS.Typeface.body).foregroundStyle(.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

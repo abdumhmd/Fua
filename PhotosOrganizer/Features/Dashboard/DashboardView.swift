@@ -10,6 +10,7 @@ struct DashboardView: View {
 struct DashboardContent: View {
     @Environment(LibraryService.self) private var library
     @Environment(LibraryIndex.self) private var index
+    @Environment(Cleanup.self) private var cleanup
     @Environment(\.openURL) private var openURL
     @State private var width: CGFloat = 0
 
@@ -35,10 +36,12 @@ struct DashboardContent: View {
                     firstScan
                 }
 
-                if let error = index.error {
-                    VStack(alignment: .leading, spacing: DS.Space.xs) {
-                        Eyebrow("Index error")
-                        Text(error).font(DS.Typeface.technical).foregroundStyle(.ink).textSelection(.enabled)
+                ForEach([("Index error", index.error), ("Analysis error", cleanup.error)], id: \.0) { title, error in
+                    if let error {
+                        VStack(alignment: .leading, spacing: DS.Space.xs) {
+                            Eyebrow(title)
+                            Text(error).font(DS.Typeface.technical).foregroundStyle(.ink).textSelection(.enabled)
+                        }
                     }
                 }
 
