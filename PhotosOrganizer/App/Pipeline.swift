@@ -1,12 +1,14 @@
 import Observation
 
 /// Keeps the index and the analysis up to date, whether or not a window is open.
-/// Every library change restarts it; each stage resumes from what it last saved.
+/// A library change during a run queues one more run instead of cancelling this one: iCloud sync sends
+/// changes every few seconds, and restarting on each threw away work. Each stage resumes from what it saved.
 @Observable
 final class Pipeline {
     private(set) var isPaused = false
     private(set) var isRebuilding = false
     private var task: Task<Void, Never>?
+    private var changedSinceStart = false
 
     private let library: LibraryService
     private let index: LibraryIndex
@@ -21,7 +23,7 @@ final class Pipeline {
     /// Call once at launch. Access granted later, and every library change, run it again.
     func start() {
         // A change during a rebuild waits: the rebuild runs once the reset is done.
-        library.onChange = { [weak self] in if self?.isRebuilding == false { self?.run() } }
+        library.onChange = { [weak self] in self?.changed() }
         library.refresh()
         run()
     }
@@ -50,12 +52,26 @@ final class Pipeline {
         run()
     }
 
+    private func changed() {
+        guard !isRebuilding else { return }
+        if task == nil { run() } else { changedSinceStart = true }
+    }
+
     private func run() {
         guard library.access.canRead, !isPaused else { return }
         task?.cancel()
+        changedSinceStart = false
         task = Task { [index, cleanup] in
             await index.sync()
             await cleanup.refresh()
+            guard !Task.isCancelled else { return } // pause or rebuild took over
+            if changedSinceStart {
+                // Let a burst of changes settle; more that arrive meanwhile join this run.
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { run() }
+            } else {
+                task = nil
+            }
         }
     }
 }

@@ -12,6 +12,8 @@ actor Analyzer {
     /// Built by `suggestions`, so moving the similarity threshold regroups without reading the store.
     private var photos: [Grouper.Photo] = []
     private var duplicates: [Grouper.Cluster] = []
+    /// Photos whose thumbnail was not on this Mac are measured as nothing; they get one more try per launch.
+    private var retriedMissing = false
 
     struct Suggestions: Sendable {
         var junk: [JunkItem]
@@ -20,15 +22,19 @@ actor Analyzer {
     }
 
     /// Analyzes every image whose features are missing or from an older version.
-    /// Saves after every batch of 200, so a quit loses at most one batch.
-    func analyze(progress: @Sendable (WorkProgress) -> Void) async throws {
+    /// Saves after every batch of 200, so a quit loses at most one batch. Returns how many it measured.
+    @discardableResult
+    func analyze(progress: @Sendable (WorkProgress) -> Void) async throws -> Int {
         let imageType = PHAssetMediaType.image.rawValue
         var records = FetchDescriptor<AssetRecord>(predicate: #Predicate { $0.mediaType == imageType })
         records.propertiesToFetch = [\.localIdentifier]
         let images = try modelContext.fetch(records).map(\.localIdentifier)
 
         let version = Self.version
-        var current = FetchDescriptor<AssetFeatures>(predicate: #Predicate { $0.analyzerVersion == version })
+        let retry = !retriedMissing
+        var current = FetchDescriptor<AssetFeatures>(predicate: #Predicate {
+            $0.analyzerVersion == version && (!retry || $0.dHash != nil)
+        })
         current.propertiesToFetch = [\.localIdentifier]
         let done = Set(try modelContext.fetch(current).map(\.localIdentifier))
 
@@ -47,6 +53,8 @@ actor Analyzer {
             count += batch.count
             progress(WorkProgress(done: count, total: images.count))
         }
+        retriedMissing = true
+        return pending.count
     }
 
     /// Junk, duplicates and similar shots from the cache.
@@ -141,8 +149,7 @@ actor Analyzer {
 
     nonisolated private static func measure(_ asset: PHAsset, _ manager: PHImageManager) async -> Measurement {
         var m = Measurement(id: asset.localIdentifier)
-        // shortcut: an image whose thumbnail is only in iCloud is measured as nothing and not retried;
-        // a later pass with network access (opt-in, M5) should revisit those.
+        // A thumbnail only in iCloud measures as nothing; `analyze` retries those once per launch.
         guard let image = await Thumbnails.cgImage(for: asset, manager: manager) else { return m }
         if let scores = try? await CalculateImageAestheticsScoresRequest().perform(on: image, orientation: nil) {
             m.aesthetics = scores.overallScore
