@@ -13,8 +13,8 @@ settings:
     DEVELOPMENT_TEAM: 4WWBUTAADR
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
-    MARKETING_VERSION: "1.1.0"   # the release version; scripts/release.sh tags v<this>
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.2.0"   # the release version; scripts/release.sh tags v<this>
+    CURRENT_PROJECT_VERSION: "3"
 targets:
   PhotosOrganizer:
     type: application
